@@ -34,9 +34,8 @@ provider: openrouter
 #   - meta-llama/llama-3.3-70b-instruct open weights, cheap on OR
 weak:
   - google/gemini-flash-latest
-  - deepseek/deepseek-chat
-  - anthropic/claude-haiku-4.5
-  - meta-llama/llama-3.3-70b-instruct
+  - deepseek/deepseek-flash-latest
+  - anthropic/claude-haiku-4.6
 
 # ─── Strong models ───────────────────────────────────────────────────────────
 # Used by the orchestrator / curator / editor / evolution step (synthesis,
@@ -51,8 +50,7 @@ weak:
 #   - z-ai/glm-5                         Z.AI flagship, cheap for its size
 strong:
   - deepseek/deepseek-v4-pro
-  - minimax/minimax-m3
-  - z-ai/glm-5.2
+  - z-ai/glm-5.3
   - anthropic/claude-sonnet-4.5
   - google/gemini-2.5-pro
   - openai/gpt-5

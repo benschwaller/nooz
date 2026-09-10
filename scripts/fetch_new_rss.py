@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+of #!/usr/bin/env python3
 """
 Fetch new RSS articles and GitHub releases with dedup against seen-items registry.
 
@@ -56,23 +56,23 @@ def parse_source_file(path: Path) -> Optional[Dict]:
     url_match = re.search(r'URL:\s*(.+)', text)
     if not url_match:
         return None
-    
+
     url = url_match.group(1).strip()
-    
+
     # Find description
     desc_match = re.search(r'Description:\s*(.+)', text)
     description = desc_match.group(1).strip() if desc_match else ""
-    
+
     # Determine source type from path
     dir_type = path.parent.name  # "rss" or "repos"
-    
+
     # Optional type override (e.g. type: html for scrape sources)
     type_match = re.search(r'^Type:\s*(\S+)', text, re.MULTILINE)
     source_type = type_match.group(1).strip().lower() if type_match else dir_type
-    
+
     # Extract name from filename
     name = path.stem
-    
+
     return {
         "name": name,
         "url": url,
@@ -86,7 +86,7 @@ def parse_source_file(path: Path) -> Optional[Dict]:
 def load_all_sources() -> List[Dict]:
     """Load all source definitions from sources/rss/ and sources/repos/."""
     sources = []
-    
+
     for subdir in ["rss", "repos"]:
         dir_path = SOURCES_DIR / subdir
         if not dir_path.exists():
@@ -95,7 +95,7 @@ def load_all_sources() -> List[Dict]:
             parsed = parse_source_file(md_file)
             if parsed:
                 sources.append(parsed)
-    
+
     return sources
 
 
@@ -139,7 +139,7 @@ def mark_seen(url: str, title: str, source: str, reported: bool = False):
     unreported items will be re-fetched next cycle.
     """
     SEEN_FILE.parent.mkdir(parents=True, exist_ok=True)
-    
+
     entry = {
         "url_hash": url_hash(url),
         "title_hash": title_hash(title),
@@ -150,7 +150,7 @@ def mark_seen(url: str, title: str, source: str, reported: bool = False):
         "source": source,
         "reported": reported,
     }
-    
+
     with open(SEEN_FILE, "a") as f:
         f.write(json.dumps(entry) + "\n")
 
@@ -163,7 +163,7 @@ def is_seen(url: str, title: str, seen: Dict[str, dict]) -> bool:
     """
     uh = url_hash(url)
     th = title_hash(title)
-    
+
     for h in (uh, th):
         entry = seen.get(h)
         if entry and entry.get("reported", False):
@@ -183,7 +183,7 @@ def fetch_rss_feed(url: str, limit: int = 5) -> List[Dict]:
     try:
         feed = feedparser.parse(url)
         entries = []
-        
+
         for item in feed.entries[:limit]:
             entry = {
                 "title": item.get("title", ""),
@@ -194,7 +194,7 @@ def fetch_rss_feed(url: str, limit: int = 5) -> List[Dict]:
             if hasattr(item, "author"):
                 entry["author"] = item.author
             entries.append(entry)
-        
+
         return entries
     except Exception as e:
         return [{"error": str(e)}]
@@ -210,26 +210,26 @@ def fetch_github_releases(url: str, limit: int = 3) -> List[Dict]:
         owner, repo = match.group(1), match.group(2)
         repo = re.sub(r'\.git$', '', repo)
         api_url = f"https://api.github.com/repos/{owner}/{repo}/releases"
-    
+
     try:
         import requests
     except ImportError:
         print(json.dumps({"error": "requests not installed"}), file=sys.stderr)
         return []
-    
+
     try:
         resp = requests.get(api_url, headers={
             **HEADERS,
             "Accept": "application/vnd.github+json"
         }, timeout=15)
-        
+
         if resp.status_code != 200:
             return [{"error": f"HTTP {resp.status_code}"}]
-        
+
         releases = resp.json()
         if not isinstance(releases, list):
             return []
-        
+
         entries = []
         for rel in releases[:limit]:
             entries.append({
@@ -257,25 +257,25 @@ def fetch_json_api(url: str, limit: int = 5) -> List[Dict]:
         import requests
     except ImportError:
         return [{"error": "requests not installed"}]
-    
+
     ua = {
         "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) nooz-hermes/1.0 (+https://github.com/nooz)",
         "Accept": "application/json",
     }
-    
+
     try:
         resp = requests.get(url, headers=ua, timeout=30, allow_redirects=True)
     except Exception as e:
         return [{"error": f"fetch error: {e}"}]
-    
+
     if resp.status_code != 200:
         return [{"error": f"HTTP {resp.status_code}"}]
-    
+
     try:
         data = resp.json()
     except Exception as e:
         return [{"error": f"JSON parse error: {e}"}]
-    
+
     # Find the items array — check common keys
     items = []
     if isinstance(data, list):
@@ -288,7 +288,7 @@ def fetch_json_api(url: str, limit: int = 5) -> List[Dict]:
         if not items:
             # Maybe the dict itself is a single article
             items = [data]
-    
+
     entries = []
     for item in items[:limit]:
         if not isinstance(item, dict):
@@ -333,7 +333,7 @@ def fetch_json_api(url: str, limit: int = 5) -> List[Dict]:
                 "published": published,
                 "author": "",
             })
-    
+
     return entries
 
 
@@ -354,24 +354,24 @@ def fetch_html_page(url: str, source_key: str, limit: int = 5) -> List[Dict]:
         import trafilatura
     except ImportError as e:
         return [{"error": f"{e.name} not installed"}]
-    
+
     ua = {
         "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) nooz-hermes/1.0 (+https://github.com/nooz)",
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     }
-    
+
     try:
         resp = requests.get(url, headers=ua, timeout=25, allow_redirects=True)
     except Exception as e:
         return [{"error": f"fetch error: {e}"}]
-    
+
     if resp.status_code != 200:
         return [{"error": f"HTTP {resp.status_code}"}]
-    
+
     html = resp.text
     final_url = resp.url
     from urllib.parse import urljoin, urlsplit
-    
+
     # Primary: trafilatura extracts main content (excludes nav/boilerplate)
     # and emits markdown links [label](href) for in-content links.
     candidates = []
@@ -392,7 +392,7 @@ def fetch_html_page(url: str, source_key: str, limit: int = 5) -> List[Dict]:
                 candidates.append((label, absolute))
     except Exception:
         pass
-    
+
     # Fallback: if trafilatura found no links, scan raw hrefs for article-like
     # paths. This is less precise but catches cases where the listing page is
     # mostly links with little body text.
@@ -417,7 +417,7 @@ def fetch_html_page(url: str, source_key: str, limit: int = 5) -> List[Dict]:
             p = urlsplit(absolute)
             absolute = p._replace(query='', fragment='').geturl()
             candidates.append(("", absolute))
-    
+
     # Dedup by URL, preserve order, cap at limit. Skip the listing page itself
     # and obvious non-article slugs (section index pages).
     section_slugs = {
@@ -438,7 +438,7 @@ def fetch_html_page(url: str, source_key: str, limit: int = 5) -> List[Dict]:
         unique.append((label, c))
         if len(unique) >= limit:
             break
-    
+
     entries = []
     for label, article_url in unique:
         try:
@@ -482,7 +482,7 @@ def fetch_html_page(url: str, source_key: str, limit: int = 5) -> List[Dict]:
             "published": published,
             "author": "",
         })
-    
+
     return entries
 
 
@@ -492,7 +492,7 @@ def check_source_health(url: str, timeout: int = 10) -> Dict:
         import requests
     except ImportError:
         return {"url": url, "is_active": False, "error": "requests not installed"}
-    
+
     result = {
         "url": url,
         "is_active": False,
@@ -501,7 +501,7 @@ def check_source_health(url: str, timeout: int = 10) -> Dict:
         "error": None,
         "checked_at": datetime.now(timezone.utc).isoformat()
     }
-    
+
     try:
         start = time.time()
         response = requests.get(url, headers=HEADERS, timeout=timeout, allow_redirects=True)
@@ -510,7 +510,7 @@ def check_source_health(url: str, timeout: int = 10) -> Dict:
         result["is_active"] = response.status_code == 200
     except Exception as e:
         result["error"] = str(e)[:200]
-    
+
     return result
 
 
@@ -518,7 +518,7 @@ def fetch_source(source: Dict, limit: int, seen: Dict[str, dict]) -> List[Dict]:
     """Fetch new articles from a single source."""
     url = source["url"]
     source_key = source["source_key"]
-    
+
     # Determine fetch method based on source type
     if source["type"] == "repos" or "github.com" in url:
         entries = fetch_github_releases(url, limit=limit)
@@ -528,25 +528,25 @@ def fetch_source(source: Dict, limit: int, seen: Dict[str, dict]) -> List[Dict]:
         entries = fetch_json_api(url, limit=limit)
     else:
         entries = fetch_rss_feed(url, limit=limit)
-    
+
     new_articles = []
-    
+
     for entry in entries:
         if "error" in entry:
             continue
-        
+
         url = entry.get("link", "")
         title = entry.get("title", "")
-        
+
         if not url or not title:
             continue
-        
+
         if is_seen(url, title, seen):
             continue
-        
+
         # Mark as seen (unreported — will become reported after report is saved)
         mark_seen(url, title, source_key, reported=False)
-        
+
         new_articles.append({
             "source": source_key,
             "source_name": source["name"],
@@ -557,7 +557,7 @@ def fetch_source(source: Dict, limit: int, seen: Dict[str, dict]) -> List[Dict]:
             "published": entry.get("published", ""),
             "author": entry.get("author", ""),
         })
-    
+
     return new_articles
 
 
@@ -569,14 +569,14 @@ def main():
     parser.add_argument("--limit", type=int, default=5, help="Max articles per source")
     parser.add_argument("--health-check", action="store_true", help="Only check source health")
     args = parser.parse_args()
-    
+
     all_sources = load_all_sources()
     seen = load_seen_items()
     all_keys = {s["source_key"] for s in all_sources}
-    
+
     # Filter sources
     sources_to_fetch = all_sources
-    
+
     if args.source:
         sources_to_fetch = [s for s in all_sources if s["source_key"] == args.source]
     elif args.sources:
@@ -594,7 +594,7 @@ def main():
         # Scout-based filtering could be added if scout skills list their sources
         # For now, fetch all — the scout subagent will filter by relevance
         pass
-    
+
     # Health check mode
     if args.health_check:
         results = []
@@ -603,7 +603,7 @@ def main():
             health["source"] = src["source_key"]
             health["name"] = src["name"]
             results.append(health)
-        
+
         active = sum(1 for r in results if r["is_active"])
         print(json.dumps({
             "total": len(results),
@@ -612,11 +612,11 @@ def main():
             "sources": results,
         }, indent=2))
         return
-    
+
     # Fetch mode
     all_new_articles = []
     source_stats = []
-    
+
     for src in sources_to_fetch:
         articles = fetch_source(src, args.limit, seen)
         all_new_articles.extend(articles)
@@ -624,7 +624,7 @@ def main():
             "source": src["source_key"],
             "new_articles": len(articles),
         })
-    
+
     output = {
         "fetch_time": datetime.now(timezone.utc).isoformat(),
         "total_sources": len(sources_to_fetch),
@@ -632,7 +632,7 @@ def main():
         "source_stats": source_stats,
         "articles": all_new_articles,
     }
-    
+
     print(json.dumps(output, indent=2, default=str))
 
 

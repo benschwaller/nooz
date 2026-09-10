@@ -40,8 +40,8 @@ echo 'OPENROUTER_API_KEY=sk-or-v1-...' > ~/.hermes/.env
 # 2. Let hermes generate a default config (only needed on first hermes run)
 hermes config show
 
-# 3. Run the setup script — links skills into your hermes installation,
-#    applies model tiering to your global hermes config, and creates the cron job
+# 3. Run the setup script — applies model tiering to your global hermes config
+#    and creates the cron jobs. Skills live in this repo; no symlink needed.
 python3 scripts/setup.py
 ```
 
@@ -61,8 +61,8 @@ Models are managed by `model-lists.yaml` at the project root. It defines two lis
 
 | Tier | Used for | First model (primary) | Falls back through |
 |------|----------|-----------------------|--------------------|
-| `strong` | Orchestrator, curator, editor, evolution | `minimax/minimax-m3` | strong[1:] + weak[:] |
-| `weak` | Scout subagents (delegated) | `google/gemini-3-flash-preview` | strong[1:] + weak[:] (inherits from parent) |
+| `strong` | Orchestrator, curator, editor, evolution | `deepseek/deepseek-v4-pro` | strong[1:] + weak[:] |
+| `weak` | Scout subagents (delegated) | `google/gemini-flash-latest` | strong[1:] + weak[:] (inherits from parent) |
 
 Edit the lists and reorder them to change which models are tried first.
 Run `python3 scripts/sync-models.py` to apply changes to your hermes config
@@ -145,6 +145,76 @@ The apply job CANNOT:
 - Create more than 1 new scout per cycle
 - Create a scout without a documented persistent gap
 - Touch anything when the evolution files are stale or already applied
+
+## Adapting to a Different Domain
+
+The pipeline is domain-agnostic. The HPC/AI focus lives entirely in the source
+files and scout skills — the orchestrator, fetcher, dedup registry, and cron
+jobs all work unchanged for any topic area.
+
+To repurpose the pipeline for a different set of news interests (e.g. climate
+technology, biotech, open-source software, security research):
+
+### 1. Replace or thin out the sources
+
+Each source is a small markdown file in `sources/rss/` (RSS) or `sources/repos/`
+(GitHub releases). The full format is:
+
+```markdown
+# Source Name
+
+URL: https://example.com/feed.xml
+
+Description: What this source covers
+```
+
+Delete the HPC sources you don't want and add new ones. The fetcher picks up
+anything in those directories — no registration step needed.
+
+### 2. Rewrite the scout skills
+
+Scouts live in `skills/scouts/`. Each one is a plain markdown file that tells
+the subagent what to monitor, which source files to pass to `fetch_new_rss.py`,
+and how to judge relevance. A minimal scout looks like the existing ones:
+
+- A **Role / Mission** section describing the domain
+- A **Sources** list pointing at files in `sources/rss/` or `sources/repos/`
+- A **Fetch Instructions** block with the exact `python scripts/fetch_new_rss.py -s ...` command
+- An **Output Format** line naming the output file under `workspace/findings/`
+
+You can rename, merge, or replace scouts freely — just keep them in
+`skills/scouts/` so the orchestrator can find them.
+
+### 3. Update the orchestrator's four tables
+
+The orchestrator at `skills/meta/nooz-orchestrator.md` hardcodes every scout
+in four places (see AGENTS.md → *The orchestrator hardcodes every scout in
+FOUR places*). When you add, rename, or remove a scout you must update all
+four:
+
+1. **Scout Output File Map** — the `| scout-name | workspace/findings/file.md |` table
+2. **Scout Source Mapping** — the source-key-to-scout table
+3. **Step 2b substitution table** — the dispatch prompt variables
+4. **Step 2c batch lists** — how scouts are split across delegate batches
+
+Missing any one of these means the scout never runs or the orchestrator can't
+find its output.
+
+### 4. Adjust the report generation prompt
+
+The curation and report-generation steps in the orchestrator contain
+HPC-specific framing (e.g. "credibility indicators for vendor claims",
+"operational impact for HPC site admins"). Search for that language and
+replace it with framing appropriate to your domain.
+
+### 5. (Optional) Update model tiering and cron schedule
+
+If your domain has different volume or latency requirements, adjust the
+batch sizes in the orchestrator's Step 2c and the cron schedule in
+`scripts/setup.py` (`CRON_EXPR`). Re-run `python3 scripts/setup.py --yes`
+to recreate the jobs with the new schedule.
+
+---
 
 ## Reading the Output
 

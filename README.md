@@ -5,6 +5,32 @@ A multi-agent HPC/AI intelligence pipeline built on [Hermes Agent](https://herme
 Replaces the original `nooz` Python pipeline with Hermes-native primitives:
 cron scheduling, skill loading, `delegate_task` subagents, and autonomous evolution.
 
+## Why Hermes?
+
+The original `nooz` pipeline was a Python script that fetched articles and
+generated a report in a single pass. It worked, but adding new sources or
+changing the report format meant editing code.
+
+Hermes lets the pipeline be described as skills (plain markdown) instead of
+code. That matters here because:
+
+- **Parallel scouts** — `delegate_task` fans out to 15 scout subagents
+  concurrently. A single-process script would do this serially or need
+  threading/async plumbing.
+- **Built-in scheduling** — `hermes cron` handles the weekly trigger and
+  retries without a separate cron daemon or task queue.
+- **Self-modifying via skills** — Scout behavior is defined in plain markdown,
+  so the evolution agent can update a scout's instructions with a simple
+  `write_file`. Having an agent reliably edit Python source to change its
+  own behavior is much harder.
+- **Model routing** — Hermes handles fallback across multiple providers
+  (OpenRouter, etc.) and weak/strong tiering in config, so the pipeline code
+  never needs to wire up API clients or retry logic.
+
+The tradeoff is that Hermes must be installed and the pipeline only runs
+when the Hermes gateway is up. For a fully standalone script, the original
+`nooz` approach is simpler.
+
 ## What It Does
 
 Every week, automatically:
@@ -130,6 +156,20 @@ nooz-hermes/
 - Cooling & infrastructure (Vertiv, Submer, CoolIT, Asetek, GRC, Uptime Institute)
 - Quantum (IBM Quantum, IonQ)
 - Trade press (HPCwire, The Next Platform, Phoronix, LWN, AnandTech)
+
+## Deduplication
+
+Every article fetched by a scout is checked against `workspace/memory/seen-items.jsonl`
+before being passed on. The registry stores a SHA-256 hash of the normalized URL
+and a separate hash of the title (for cases where the same article appears under
+different URLs). An article is only considered "seen" if it was previously
+included in a successfully saved report — if the pipeline crashes mid-cycle,
+unreported items are picked up again on the next run rather than dropped.
+
+Once the weekly report is saved, `scripts/mark_reported.py` flips the
+`reported` flag to `true` for every article in that cycle. Future fetches
+skip anything already marked reported, so the same story never appears in two
+consecutive reports.
 
 ## Evolution Guardrails
 

@@ -49,8 +49,7 @@ weak:
 #   - google/gemini-2.5-pro              large context, strong reasoning
 #   - z-ai/glm-5                         Z.AI flagship, cheap for its size
 strong:
-  - deepseek/deepseek-v4-pro
   - z-ai/glm-5.3
   - anthropic/claude-sonnet-4.5
-  - google/gemini-2.5-pro
+  - deepseek/deepseek-v4-pro
   - openai/gpt-5

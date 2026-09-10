@@ -11,10 +11,15 @@ cron scheduling, skill loading, delegate_task subagents, and autonomous evolutio
 - Meta skills (orchestrator, evolution, humanizer) live in `skills/meta/`.
 - Source definitions live in `sources/rss/` and `sources/repos/` as markdown files.
 - All output goes to `workspace/` (reports, findings, memory).
-- The pipeline is driven by a weekly cron job whose prompt instructs the
-  orchestrator to `read_file` the skill markdown directly from `skills/`.
-  No `~/.hermes/skills/` installation or symlink is needed — the repo is
-  self-contained.
+- The pipeline is driven by two weekly cron jobs: the pipeline job
+  (Monday 08:00) runs scouts, curation, report, and evolution ANALYSIS
+  (writes recommendations to `workspace/memory/`, modifies nothing else);
+  the apply job (Monday 11:00) applies those recommendations to skill and
+  source files — but only if the evolution files are fresh, checked by
+  `scripts/evolution_gate.py` at the start of every apply run. Both jobs'
+  prompts instruct the agent to `read_file` the skill markdown directly
+  from `skills/`. No `~/.hermes/skills/` installation or symlink is needed —
+  the repo is self-contained.
 
 ## Running the Pipeline
 
@@ -53,7 +58,7 @@ python3 scripts/verify_no_free_models.py
 ## Dependencies
 
 ```bash
-pip install feedparser requests trafilatura
+pip install feedparser requests trafilatura pyyaml
 ```
 
 ## Key Files
@@ -62,10 +67,12 @@ pip install feedparser requests trafilatura
 - `scripts/fetch_new_rss.py` — RSS + GitHub release fetcher with dedup
 - `scripts/source_health.py` — Source health checker
 - `scripts/sync-models.py` — Apply model-lists.yaml to ~/.hermes/config.yaml
-- `scripts/setup.py` — Bootstrap a fresh clone (syncs models, creates cron)
+- `scripts/setup.py` — Bootstrap a fresh clone (syncs models, creates both cron jobs)
 - `scripts/verify_no_free_models.py` — Check no `:free` models leaked in
+- `scripts/evolution_gate.py` — Freshness gate for the evolution-apply cron job
 - `skills/meta/nooz-orchestrator.md` — Pipeline orchestrator
-- `skills/meta/nooz-evolution.md` — Autonomous evolution with guardrails
+- `skills/meta/nooz-evolution.md` — Evolution analysis (records recommended actions)
+- `skills/meta/nooz-evolution-apply.md` — Applies recommended actions (gated)
 - `skills/scouts/*.md` — Scout skill files (one per domain)
 - `workspace/memory/seen-items.jsonl` — Dedup registry (auto-populated)
 - `workspace/memory/evolution-state.md` — Persistent gap tracking

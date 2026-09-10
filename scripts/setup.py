@@ -12,7 +12,9 @@ What it does
 2. Ensures ``~/.hermes/config.yaml`` exists (creates a minimal one if missing).
 3. Applies model tiering from ``model-lists.yaml`` via ``sync-models.py``
    (writes to ``~/.hermes/config.yaml`` — does not own the whole file).
-4. Creates the weekly cron job (skips if one with the same name already exists).
+4. Creates the weekly cron jobs (pipeline + evolution-apply). A job whose
+   prompt has drifted from this script is deleted and recreated, which also
+   refreshes its pinned model snapshot.
 5. Verifies configuration with ``verify_no_free_models.py``.
 
 Skills live in the repo (``skills/``), not in ``~/.hermes/skills/``.
@@ -60,9 +62,12 @@ CRON_PROMPT = (
     "4. Generate the weekly HPC intelligence report with full citations, "
     "credibility indicators, and technical depth. Write to "
     "workspace/reports/YYYY-MM-DD.md (today's date).\n"
-    "5. Run the evolution step following the evolution skill: analyze coverage "
-    "gaps, add new sources, modify scout skills cautiously, update "
-    "evolution-state.md and evolution-log.md.\n\n"
+    "5. Run the evolution ANALYSIS step following the evolution skill: analyze "
+    "coverage gaps, scout performance, and source health, and record concrete "
+    "Recommended Actions in workspace/memory/evolution-state.md, "
+    "evolution-log.md, and evolution.md. Do NOT modify skill files, source "
+    "files, or the orchestrator — those updates are applied by the separate "
+    "nooz-evolution-apply cron job after this pipeline completes.\n\n"
     "CRITICAL: The orchestrator MUST NOT run fetch_new_rss.py, write fetch "
     "scripts, or fetch article content directly. Those are scout "
     "responsibilities. If you find yourself writing /tmp/fetch_*.py or calling "
@@ -72,6 +77,35 @@ CRON_PROMPT = (
     "Use simple/fast models for scout subagents and the stronger model for "
     "curation/editing/evolution.\n"
     f"The project working directory is {PROJECT_ROOT}."
+)
+
+# Runs 3h after the pipeline job (last observed pipeline duration: ~1.5h).
+# Gated by scripts/evolution_gate.py: it exits without changes unless the
+# evolution files were freshly written by the latest pipeline run.
+APPLY_JOB_NAME = "nooz-evolution-apply"
+APPLY_EXPR = "0 11 * * 1"
+APPLY_PROMPT = (
+    "You are the NOOZ evolution-apply agent. You apply the skill and source "
+    "updates recommended by the latest weekly pipeline cycle.\n\n"
+    "The skill files live in the repo, not in ~/.hermes. Before doing anything "
+    "else, read your full instructions:\n"
+    "1. read_file: skills/meta/nooz-evolution-apply.md\n\n"
+    "Then:\n"
+    "0. Freshness gate (mandatory, first action): run "
+    "`python3 scripts/evolution_gate.py`. If it exits non-zero, the evolution "
+    "files are missing, stale, or already applied for this cycle — exit "
+    "immediately without modifying anything.\n"
+    "1. Read workspace/memory/evolution-state.md (the Recommended Actions "
+    "section is your worklist), workspace/memory/evolution-log.md, and "
+    "workspace/memory/evolution.md.\n"
+    "2. Apply the pending actions per the skill: add/fix sources, patch scout "
+    "skills, create/archive scouts (respect the guardrails), and keep the "
+    "orchestrator's dispatch tables in sync.\n"
+    "3. Record what you applied: update action statuses and the **Last "
+    "Applied:** line in evolution-state.md, and append an entry to "
+    "evolution-log.md.\n\n"
+    "You modify files only when the gate passes. The project working directory "
+    f"is {PROJECT_ROOT}."
 )
 
 
@@ -107,11 +141,80 @@ def check_call(cmd: list[str], desc: str) -> bool:
 def confirm(prompt: str, *, default_yes: bool = False) -> bool:
     if default_yes:
         return True
-    suffix = " [Yn] " if True else " [y/N] "
+    suffix = " [Yn] " if default_yes else " [yN] "
     resp = input(prompt + suffix).strip().lower()
     if not resp:
         return default_yes
     return resp.startswith("y")
+
+
+def load_cron_jobs() -> dict[str, dict]:
+    """Return {name: job} from ~/.hermes/cron/jobs.json (empty on any error)."""
+    cron_file = HERMES_HOME / "cron" / "jobs.json"
+    if not cron_file.is_file():
+        return {}
+    try:
+        cron = json.loads(cron_file.read_text())
+    except (json.JSONDecodeError, IOError):
+        return {}
+    return {job.get("name"): job for job in cron.get("jobs", []) if job.get("name")}
+
+
+def ensure_cron_job(name: str, expr: str, prompt: str, *, yes: bool) -> bool:
+    """Create the cron job, or recreate it when the installed prompt drifted.
+
+    Cron jobs snapshot the model config at creation time, so recreating a
+    drifted job also refreshes that snapshot (model-lists.yaml changes take
+    effect on the next run instead of failing with a config-drifted error).
+    """
+    existing = load_cron_jobs().get(name)
+
+    if existing is not None and existing.get("prompt") == prompt:
+        print(f"  Cron job '{name}' already exists and is up to date (id={existing.get('id')})")
+        return True
+
+    if existing is not None:
+        print(f"  Cron job '{name}' exists but its prompt has drifted from scripts/setup.py")
+        if not yes and not confirm(f"  Delete and recreate cron job '{name}'?"):
+            print(yellow("    skipped — job left unchanged (it will keep running the stale prompt)"))
+            return False
+        rm = subprocess.run(
+            [HERMES_BIN, "cron", "remove", str(existing.get("id"))],
+            capture_output=True, text=True, timeout=30,
+        )
+        if rm.returncode != 0:
+            print(f"  FAILED to remove old job: {(rm.stderr or rm.stdout).strip()}")
+            return False
+        print("  Removed stale job")
+
+    print(f"  Creating cron job '{name}' ({expr}) … ", end="", flush=True)
+    try:
+        result = subprocess.run(
+            [HERMES_BIN, "cron", "create",
+             expr,
+             prompt,
+             "--name", name,
+             "--workdir", str(PROJECT_ROOT),
+             "--deliver", "local",
+             ],
+            capture_output=True, text=True, timeout=30,
+        )
+        if result.returncode == 0:
+            lines = result.stdout.strip().splitlines()
+            job_id = next(
+                (ln.replace("Created job:", "").strip() for ln in lines if "Created job:" in ln),
+                lines[0] if lines else "",
+            )
+            print(green(f"OK (id={job_id})"))
+            return True
+        print(f"FAILED: {result.stderr.strip()}")
+        return False
+    except FileNotFoundError:
+        print(f"NOT FOUND ({HERMES_BIN})")
+        return False
+    except subprocess.TimeoutExpired:
+        print("TIMED OUT")
+        return False
 
 
 def main() -> int:
@@ -185,45 +288,13 @@ def main() -> int:
     if not ok:
         issues.append("failed to apply model tiering with sync-models.py")
 
-    # ── 3. Create cron job ──────────────────────────────────────────────────
-    print(f"\n{blue('=== Cron Job ===')}")
+    # ── 3. Create cron jobs ────────────────────────────────────────────────
+    print(f"\n{blue('=== Cron Jobs ===')}")
 
-    cron_file = HERMES_HOME / "cron" / "jobs.json"
-    already_exists = False
-    if cron_file.is_file():
-        try:
-            cron = json.loads(cron_file.read_text())
-            for job in cron.get("jobs", []):
-                if job.get("name") == CRON_JOB_NAME:
-                    already_exists = True
-                    print(f"  Cron job '{CRON_JOB_NAME}' already exists (id={job['id']})")
-                    break
-        except (json.JSONDecodeError, IOError):
-            pass
-
-    if not already_exists:
-        print(f"  Creating cron job '{CRON_JOB_NAME}' ({CRON_EXPR}) …", end=" ", flush=True)
-        try:
-            result = subprocess.run(
-                [HERMES_BIN, "cron", "create",
-                 CRON_EXPR,
-                 CRON_PROMPT,
-                 "--name", CRON_JOB_NAME,
-                 "--workdir", str(PROJECT_ROOT),
-                 "--deliver", "local",
-                 ],
-                capture_output=True, text=True, timeout=30,
-            )
-            if result.returncode == 0:
-                job_id = result.stdout.strip()
-                print(green(f"OK (id={job_id})"))
-            else:
-                print(f"FAILED: {result.stderr.strip()}")
-                issues.append("failed to create cron job — create it manually: hermes cron create ...")
-        except FileNotFoundError:
-            issues.append(f"{HERMES_BIN} not found — create cron job manually")
-        except subprocess.TimeoutExpired:
-            issues.append("cron creation timed out")
+    if not ensure_cron_job(CRON_JOB_NAME, CRON_EXPR, CRON_PROMPT, yes=args.yes):
+        issues.append(f"failed to ensure cron job '{CRON_JOB_NAME}' — create it manually: hermes cron create ...")
+    if not ensure_cron_job(APPLY_JOB_NAME, APPLY_EXPR, APPLY_PROMPT, yes=args.yes):
+        issues.append(f"failed to ensure cron job '{APPLY_JOB_NAME}' — create it manually: hermes cron create ...")
 
     # ── 4. Verify ───────────────────────────────────────────────────────────
     print(f"\n{blue('=== Verification ===')}")

@@ -17,7 +17,7 @@ You are the orchestrator for the NOOZ weekly HPC/AI intelligence pipeline. Your 
 3. Curation                → dedup, prioritize, theme-group
 4. Report Generation       → synthesize weekly report
 5. Mark Reported           → flip seen-items to reported=true (prevents data loss on crash)
-6. Evolution               → autonomous system improvement (separate skill)
+6. Evolution Analysis      → record recommended actions (applied later by the nooz-evolution-apply cron job)
 ```
 
 ## Phase 0: Sync Models (cron only)
@@ -317,13 +317,21 @@ fetch will re-encounter the same articles and treat them as new — no data loss
 **Always run this AFTER the report is saved, never before.** The report is the
 canonical record; the seen-items registry is just a dedup cache.
 
-## Phase 6: Evolution
+## Phase 6: Evolution Analysis
 
-After the report is saved and `mark_reported.py` has run, load and follow the `nooz-evolution` skill to run the autonomous evolution step. The evolution step will:
-- Analyze the report and curated findings for coverage gaps
-- Add new sources freely
-- Cautiously create/modify scout skills (max 1 new per cycle, gap must persist 2+ cycles)
-- Update evolution log and state files
+After the report is saved and `mark_reported.py` has run, run the evolution ANALYSIS step only:
+
+```
+read_file skills/meta/nooz-evolution.md
+```
+
+Follow that skill to:
+- Analyze the report and curated findings for coverage gaps, scout performance, and source health
+- Record concrete Recommended Actions in `workspace/memory/evolution-state.md`
+- Append the analysis entry to `workspace/memory/evolution-log.md`
+- Write the human-readable summary to `workspace/memory/evolution.md`
+
+**Analysis only.** Do NOT modify skill files, source files, or this orchestrator file in this phase. Skill and source updates are applied by the separate `nooz-evolution-apply` cron job, which runs after this pipeline and is gated on the freshness of the evolution files written here (`scripts/evolution_gate.py`). If this phase writes nothing, the apply job stays idle.
 
 ## Model Tiering (important)
 

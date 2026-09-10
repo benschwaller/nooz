@@ -16,18 +16,22 @@ Every week, automatically:
 4. **Generates a report** — Synthesizes a weekly HPC/AI intelligence report with citations,
    credibility indicators, and technical depth, then humanizes the prose with the
    `humanizer` skill to strip AI writing patterns.
-5. **Evolves** — Analyzes coverage gaps and autonomously:
-   - Adds new sources (unlimited)
-   - Modifies existing scout skills (unlimited, low-risk)
-   - Creates new scout skills (max 1/cycle, gap must persist 2+ cycles)
-   - Archives unproductive scouts (3 barren cycles → archived)
+5. **Evolves** — The pipeline's evolution phase analyzes coverage gaps and scout
+   performance and records Recommended Actions in the evolution memory files. A
+   separate apply cron job (Monday 11:00) then applies them — but only if the
+   evolution files were freshly written by the latest cycle (checked by
+   `scripts/evolution_gate.py`). It can autonomously:
+   - Add new sources (unlimited)
+   - Modify existing scout skills (unlimited, low-risk)
+   - Create new scout skills (max 1/cycle, gap must persist 2+ cycles)
+   - Archive unproductive scouts (3 barren cycles → archived)
 
 ## Quick Start (first-time setup)
 
 **Prerequisites:**
 - [Hermes Agent](https://hermes-agent.nousresearch.com/) installed and on PATH
 - An [OpenRouter API key](https://openrouter.ai/keys) (or other provider)
-- Python 3.10+ with `pip install feedparser requests trafilatura`
+- Python 3.10+ with `pip install feedparser requests trafilatura pyyaml`
 
 ```bash
 # 1. Set your API key
@@ -68,11 +72,20 @@ Run `python3 scripts/sync-models.py` to apply changes to your hermes config
 Run `python3 scripts/verify_no_free_models.py`
 to audit the current configuration.
 
-### Cron Job
+### Cron Jobs
+
+Two jobs, both created by `scripts/setup.py` (which also recreates a job when
+its prompt drifts from the script):
+
+- `nooz-weekly-hpc-intelligence` (`0 8 * * 1`) — the full pipeline through
+  report generation and evolution analysis
+- `nooz-evolution-apply` (`0 11 * * 1`) — applies the recorded evolution
+  recommendations; exits without changes unless `evolution_gate.py` passes
+  (evolution files fresh and this cycle unapplied)
 
 ```bash
 hermes cron list                      # list all cron jobs
-hermes cron run <job-id>              # trigger the pipeline now
+hermes cron run <job-id>              # trigger a job now
 hermes cron edit <job-id>             # change schedule or delivery
 ```
 
@@ -87,10 +100,11 @@ nooz-hermes/
 │   ├── setup.py                        # Bootstrap a fresh clone
 │   ├── sync-models.py                  # Apply model-lists.yaml to ~/.hermes/config.yaml
 │   ├── fetch_new_rss.py                # RSS + GitHub fetcher with dedup
-│   └── source_health.py                # Source health checker
+│   ├── source_health.py                # Source health checker
+│   └── evolution_gate.py               # Freshness gate for the apply job
 ├── skills/                             # Scout + meta skills (read directly by the orchestrator)
 │   ├── scouts/                         # Scout skills (one per domain)
-│   └── meta/                           # Pipeline orchestration + humanizer skills
+│   └── meta/                           # Orchestrator, evolution analysis/apply, humanizer skills
 ├── sources/
 │   ├── rss/                            # 76 RSS source definitions
 │   └── repos/                          # 3 GitHub release sources
@@ -119,17 +133,18 @@ nooz-hermes/
 
 ## Evolution Guardrails
 
-The evolution step can autonomously:
+The evolution apply job can autonomously (only when the freshness gate passes):
 - **Add sources freely** — New RSS/GitHub sources without restriction
 - **Modify scout skills freely** — Prompt refinements, source additions, topic expansion
 - **Create new scouts cautiously** — Max 1 per cycle, gap must persist 2+ cycles
 - **Archive unproductive scouts** — 3 barren cycles → archived
 
-The evolution step CANNOT:
+The apply job CANNOT:
 - Delete the orchestrator or evolution skills
 - Remove sources that produced findings in the current cycle
 - Create more than 1 new scout per cycle
 - Create a scout without a documented persistent gap
+- Touch anything when the evolution files are stale or already applied
 
 ## Reading the Output
 

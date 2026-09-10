@@ -2,6 +2,7 @@
 
 **Last Updated:** 2026-09-07
 **Current Cycle:** 9
+**Last Applied:** 2026-09-07 — Cycle 9
 
 ## Persistent Gaps
 

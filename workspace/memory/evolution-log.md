@@ -482,3 +482,7 @@ None — no scout has 3+ barren cycles. china-hpc recovered from 2 barren cycles
 - **Total pipeline wall-clock time:** ~90 minutes (sync+health + 5×10 min scout batches + curation/report + evolution). All within cron execution window.
 - **Richness:** 27 curated findings across 10 major sections. The Nvidia/HF acquisition and Slurm CVE wave dominated the cycle. Report size: 22KB. All findings have source URLs and dates.
 - **Curation quality:** 12 scout files consolidated into 27 curated findings. Cross-scout deduplication: Nvidia/HF merged from research-news + china-hpc. IBM Nighthawk r2 merged from research-news + emerging-accelerators + quantum-hpc. Quantum Foundry Copenhagen merged from research-news + emerging-accelerators + quantum-hpc. Slurm CVEs merged from slurm + middleware. Source credibility tiers applied.
+
+### Applied — 2026-09-09
+
+No pending actions to apply this cycle. The evolution analysis recorded only future-cycle monitoring recommendations (conference-standards, openaire-operations, openaire-systems — all at cycle_count: 1). No add-source, fix-source, patch-scout, create-scout, or archive-scout actions were recommended. **Last Applied** marker written to evolution-state.md.

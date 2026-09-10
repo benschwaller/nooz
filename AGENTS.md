@@ -77,3 +77,81 @@ pip install feedparser requests trafilatura pyyaml
 - `workspace/memory/seen-items.jsonl` — Dedup registry (auto-populated)
 - `workspace/memory/evolution-state.md` — Persistent gap tracking
 - `workspace/memory/evolution-log.md` — Change log for all autonomous modifications
+
+## Development Notes
+
+Lessons from building and debugging the evolution system (2026-09). Read
+before changing skills, cron jobs, or the evolution flow.
+
+### Skills are plain markdown — there is no skill_manage tool
+
+Hermes has no `skill_manage` API. Scout and meta skills are ordinary
+markdown files in `skills/`, read at runtime via `read_file` and modified
+via `write_file`/shell. The original evolution skill instructed the agent to
+use `skill_manage(action='patch')` — a tool that does not exist — which
+silently broke skill updates for 9 cycles (analysis ran, nothing was ever
+applied). Never reference `skill_manage` in skill files or prompts.
+
+### The orchestrator hardcodes every scout in FOUR places
+
+`skills/meta/nooz-orchestrator.md` lists each scout in: (1) the Scout Output
+File Map, (2) the Scout Source Mapping, (3) the Step 2b substitution table,
+and (4) the Step 2c batch lists. The dispatch prompt carries the source
+keys, so these tables — not the scout files — drive what scouts actually
+fetch. Any change to a scout's sources or roster must update all four
+places, or it never takes effect. `nooz-evolution-apply.md` encodes this
+rule for the apply agent; keep it if you refactor.
+
+### Cron jobs are snapshots — recreate to update
+
+`hermes cron create` pins the prompt and a model snapshot at creation
+time. Editing repo skill files fixes what future runs read (jobs
+`read_file` from the repo), but the job's own prompt only changes when the
+job is recreated. `scripts/setup.py` detects prompt drift by comparing the
+installed prompt against its own and does remove + recreate (this also
+refreshes the model snapshot — the fix for "config drifted" errors). After
+changing `CRON_PROMPT`/`APPLY_PROMPT` in setup.py, re-run
+`python3 scripts/setup.py --yes`.
+
+Useful CLI: `hermes cron list | run <id> | remove <id> | status | runs`.
+`cron run <id>` fires on the next scheduler tick and needs the gateway
+running (`hermes cron status`). Job state lives in `~/.hermes/cron/jobs.json`.
+
+### The freshness gate contract
+
+`scripts/evolution_gate.py` exits 0 only when `evolution-state.md` exists,
+was modified within 24 h, and its `**Current Cycle:**` has not been applied
+(`**Last Applied:** ... Cycle N` where N >= current blocks). The analysis
+phase MUST preserve the `**Last Applied:**` line when rewriting state, and
+the apply phase MUST write it — the gate's double-apply protection depends
+on that handshake. Manual late runs can pass `--max-age-hours`.
+
+### workspace/memory is production state — be careful
+
+`seen-items.jsonl` (the dedup registry) is gitignored and unrecoverable.
+Never `rm -rf workspace/memory`; clean up test fixtures file-by-file. The
+three `evolution*.md` files are versioned and restorable via git. Losing
+seen-items.jsonl is not data loss (the report is canonical) but causes
+article re-encounters and a noisier next cycle.
+
+### Environment gotchas
+
+- `python3` is miniconda (`~/miniconda3/bin/python3`). It needs `pyyaml` for
+  `sync-models.py`/`setup.py` — a missing yaml made step 0 of the weekly
+  cron job fail silently for weeks.
+- Editor diagnostics may show false import errors (the language server
+  doesn't resolve miniconda); `python3 -m py_compile <file>` is the reliable
+  syntax check.
+- `model-lists.yaml` `strong[0]` is `deepseek/deepseek-v4-pro`; the README
+  tiering table (minimax-m3) is stale — trust the yaml.
+
+### Validating changes to the evolution flow
+
+1. `python3 -m py_compile` any touched script.
+2. Exercise the gate: `python3 scripts/evolution_gate.py` (expect BLOCKED
+   when stale/missing/already-applied).
+3. Live-test the apply job: `hermes cron run <apply-job-id>`, then check
+   `git status` — the apply agent should only ever modify files under
+   `workspace/memory/` plus its intended targets (skills/, sources/,
+   orchestrator tables). Everything outside `workspace/` is versioned, so
+   `git restore` is the safety net.

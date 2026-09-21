@@ -145,7 +145,7 @@ nooz-hermes/
 
 ## Source Coverage
 
-79 sources monitored across:
+74 sources monitored across:
 
 - Vendor newsrooms (NVIDIA, AMD, Intel, HPE, Dell, Lenovo, IBM, Supermicro, Qualcomm)
 - National HPC programs (EuroHPC, RIKEN, NCHC Taiwan, KISTI, Pawsey, NSCC, NSC, DoE, NSF)
@@ -154,7 +154,6 @@ nooz-hermes/
 - Conferences & benchmarks (SC, ISC, Top500, Green500, HPCG, Graph500, MLPerf)
 - Academic (arXiv cs.DC/cs.LG/cs.PF/cs.AR, OpenAIRE open-access publications across 6 HPC-admin topic queries, US DOE labs (NERSC, ORNL, LBNL, Sandia), EU HPC centers (CSC Finland/LUMI, BSC Barcelona/MareNostrum))
 - Cooling & infrastructure (Vertiv, Submer, CoolIT, Asetek, GRC, Uptime Institute)
-- Quantum (IBM Quantum, IonQ)
 - Trade press (HPCwire, The Next Platform, Phoronix, LWN, AnandTech)
 
 ## Deduplication
@@ -170,6 +169,12 @@ Once the weekly report is saved, `scripts/mark_reported.py` flips the
 `reported` flag to `true` for every article in that cycle. Future fetches
 skip anything already marked reported, so the same story never appears in two
 consecutive reports.
+
+Fetches also apply a published-date cutoff (`--max-age-days`, default 14).
+Articles older than the cutoff are skipped and marked seen+reported so stale
+items resurfacing on vendor listing pages or re-published feeds never reach
+the report and are not re-fetched every cycle. Articles with no parseable
+date are kept rather than dropped.
 
 ## Evolution Guardrails
 

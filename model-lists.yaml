@@ -33,9 +33,10 @@ provider: openrouter
 #   - anthropic/claude-haiku-4.5        fast Claude, good instruction following
 #   - meta-llama/llama-3.3-70b-instruct open weights, cheap on OR
 weak:
-  - google/gemini-flash-latest
-  - deepseek/deepseek-flash-latest
-  - anthropic/claude-haiku-4.6
+  - deepseek/deepseek-v4-flash
+  - anthropic/claude-haiku-4.5
+  - google/gemini-3.8-flash
+  - z-ai/glm-5.3-flash
 
 # ─── Strong models ───────────────────────────────────────────────────────────
 # Used by the orchestrator / curator / editor / evolution step (synthesis,

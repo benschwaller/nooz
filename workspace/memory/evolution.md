@@ -1,57 +1,150 @@
-# Evolution Summary — Cycle 9 (2026-09-07)
+# NOOZ Pipeline Evolution Summary
+**Cycle:** 10 (2026-09-21)  
+**Analysis Phase:** Complete  
+**Apply Phase:** Pending (evolution-apply cron job)
 
-## Overview
+---
 
-Cycle 9 produced 27 curated findings from 12 of 15 scouts. The cycle was dominated by two major events: Nvidia's $12.9B acquisition of Hugging Face and a coordinated Slurm CVE release across three branches. IBM Nighthawk r2 quantum processor, LUMI AI Factory topping-out, and Vertiv's UIG acquisition rounded out the major themes.
+## What Changed This Cycle
 
-## Scout Performance
+**MAJOR RECOVERY:** OpenAIRE sources delivered 135 findings (46 operations + 89 systems) after zero-finding in cycle 9. This is the largest academic research harvest in pipeline history. Conference-standards scout also recovered with 11 findings including LineShine #1 TOP500 announcement and MLPerf Inference v6.1 RAG/Agentic benchmarks.
 
-- 12/15 scouts produced findings (80%)
-- 3 scouts returned zero new articles: openaire-operations, openaire-systems, conference-standards
-- 2 scouts recovered from prior zero-finding streaks: china-hpc (2 cycles), middleware (1 cycle)
-- 0 scout failures (no missing files, no timeout stubs)
+**NEW GAPS:** china-hpc returned to zero findings after cycle 9's single finding. All 5 Chinese-vendor feeds inactive; English-language HPC press had no China coverage.
 
-## Coverage Gaps
+---
 
-### Persistent (cycle_count ≥ 2):
-- China-HPC first-party sources (9 cycles): All 5 Chinese-vendor RSS feeds unreachable via DNS/TLS. Cross-coverage from HPCwire/Next Platform produces ~1 finding per cycle. No viable fix without Chinese-language feeds and translation infrastructure.
-- ACM/IJHPCA journal feeds (9 cycles): 403 errors persist. arXiv fills the gap with 10 findings this cycle.
-- Emerging accelerator vendor feeds (9 cycles): SambaNova continues strong (SN50 at Hot Chips). Cerebras/Groq/QuiX/Intel/Qualcomm blogs return 0. Adequate via Next Platform.
-- Source health (9 cycles): 6 inactive sources, all infrastructure-level failures (DNS, TLS, network routing).
+## Recommended Improvements
 
-### New this cycle (cycle_count: 1):
-- conference-standards zero-finding: Between-conference quiet period.
-- openaire-operations zero-finding: OpenAIRE API indexing gap (intermittent — had 5 findings in cycle 8).
-- openaire-systems zero-finding: Same OpenAIRE pattern.
+### High Priority
 
-## Actions Taken
+1. **Increase OpenAIRE --limit from 50 to 100**
+   - Cycle 10 fetched 146 (operations) and 150+ (systems) new articles
+   - Current 50-item limit truncates batches
+   - Scouts filter aggressively (46/146 and 89/150+ kept), so 100 is reasonable
+   - **Action:** Patch scout-openaire-operations.md and scout-openaire-systems.md
 
-- No new sources added.
-- No URL fixes applied. All cycle 1-8 fixes holding stable.
-- No scout skills modified or created. No gap with ≥2 consecutive cycles warrants a new domain.
-- hpe-newsroom re-probed via discover_feeds.py: still timing out.
-- Evolution state and log updated for cycle 9.
+2. **Monitor TOP500 under new ACM governance**
+   - November 2026 (68th edition) is first ACM-managed list
+   - Stewardship transitions from University of Mannheim after 33 years
+   - New technical committee may alter methodology, submission requirements, publication cadence
+   - **Action:** Watch for methodology announcements, document changes in evolution-log
 
-## Recommended Actions (Future Cycles)
+### Medium Priority
 
-- **conference-standards:** Monitor. If 2nd consecutive zero-finding cycle, investigate whether SC26/ISC26 content has been missed or whether the feed sources need updating.
-- **openaire-operations/systems:** Monitor. If 3rd zero-finding in cycle 10, consider replacing OpenAIRE API queries with direct journal/source feeds.
-- **China-HPC:** Chinese-language feeds remain the only viable path to first-party Chinese HPC coverage. Translation infrastructure (e.g., RSS-to-English pipeline via MT) is beyond current automation scope but worth noting as a long-term capability gap.
-- **Barren cycles metadata:** The barren_cycles counter gap in scout skills persists. Evolution-state.md suffices for tracking, but adding counters to skills would enable automated archival evaluation.
+3. **Add Chinese-language HPC news sources** (conditional)
+   - All 5 English-language Chinese vendor sources inactive (DNS/SSL/zero-content)
+   - Sporadic cross-coverage from HPCwire/Next Platform (0-1 findings per cycle)
+   - Chinese-language feeds are the only path to consistent China HPC coverage
+   - **Action:** Run discover_feeds.py on Sugon-cn, Inspur-cn, NSCC-Shenzhen-cn
+   - **Requires:** trafilatura + translation pipeline support (Chinese → English)
+   - **Status:** Conditional (only proceed if working feeds found)
 
-## Quality Observations
+4. **Re-probe fake-feed sources for undiscovered RSS**
+   - 24 sources marked NOT A FEED but successfully scraped as HTML/JSON
+   - Some may have RSS feeds we haven't found: cerebras-blog, groq-blog, intel-newsroom, nvidia-newsroom, ibm-quantum, doe-office-of-science, nvidia-newsroom, qualcomm-news
+   - **Action:** Run discover_feeds.py with aggressive probing (/feed, /rss, /rss.xml, /news/rss, /blog/rss, /newsroom/rss)
 
-- **Nvidia/HF acquisition** is the most commercially significant story in pipeline history. The China angle (Qwen/Kimi/DeepSeek supremacy on Hugging Face) adds a dimension most HPC coverage will miss.
-- **Slurm CVE wave** is the most operationally urgent middleware event. CVE-2026-65140 (privilege escalation) should trigger emergency patching at all Slurm sites.
-- **IBM Nighthawk r2** validates a hardware-level approach to the quantum throughput bottleneck. The 25× improvement over Heron shifts the bottleneck back to error modeling, not qubit initialization.
-- **Power infrastructure** (Vertiv/UIG) is emerging as a first-class HPC tracking dimension alongside compute and networking. The "time-to-power" framing deserves its own tracking category.
-- **SambaNova SN50** MBU metric is a procurement-relevant innovation. The framing (bandwidth utilization, not peak FLOPs) should influence how accelerator comparisons are structured.
+5. **Evaluate hpe.com/insights RSS as hpe-newsroom replacement**
+   - hpe-newsroom (AEM JSON API) times out for 10 consecutive cycles
+   - HPE Developer RSS (developer.hpe.com/rss.xml, 1274 items) is generic tutorials, not newsroom
+   - Try hpe.com/us/en/insights/rss (unvalidated)
+   - **Action:** Test new URL, validate content matches newsroom expectations
+
+### Documentation
+
+6. **Document LineShine architectural inflection**
+   - First CPU-only system >2 EF, first non-US #1 since 2017
+   - Custom 304-core LX2 processors, LingQi interconnect, Kylin OS
+   - Challenges GPU-centric exascale paradigm
+   - **Action:** Watch for HPCwire/Next Platform deep-dive analysis articles in future cycles
+
+---
+
+## Coverage Gaps Identified
+
+### Persistent Gaps (10 cycles)
+- **China-HPC first-party sources unreachable:** All 5 Chinese vendor feeds inactive. English press provides 0-1 findings per cycle.
+- **ACM/IJHPCA journal feeds:** Return 403. arXiv fills gap (12 findings this cycle).
+- **Emerging accelerator vendor diversity:** Cerebras, Groq, Intel Habana, Qualcomm blogs return 0. HPCwire/Next Platform provide cross-coverage.
+- **Source health inactives (6):** hpe-newsroom (timeout), inspur-english (SSL), kisti/nchc-taiwan/phytium-english/sugon-english (DNS/connection). All infrastructure-level failures.
+
+### Resolved This Cycle
+- **OpenAIRE intermittent indexing:** 0 findings (cycle 9) → 135 findings (cycle 10). Pattern: API indexing is batched, not broken.
+- **Conference-standards quiet period:** 0 findings (cycle 9) → 11 findings (cycle 10). Between-conference period ended.
+
+---
+
+## Scout Performance This Cycle
+
+**High Impact (>20KB or critical content):**
+- **openaire-systems:** 89 findings, 177KB (workflow orchestration, RDMA, exascale programming)
+- **openaire-operations:** 46 findings, 57KB (carbon-aware scheduling, GPU virtualization, federated anomaly detection)
+- **quantum-hpc:** 10 findings, 24KB (DOE $215M competition, Infleqtion 5.4:1 qubit ratio, IonQ advances)
+- **interconnect-cooling:** 15 findings, 24KB (43% switch revenue growth, Arista fabric architecture, CXL 4.0, Vertiv UIG acquisition)
+- **research-arxiv:** 12 findings, 23KB (Google DLB, ETA sparse attention, K8s autoscaling, CARDAN MoE dataflow)
+- **conference-standards:** 11 findings, 18KB (LineShine #1, TOP500→ACM, MLPerf v6.1 RAG/Agentic)
+
+**Strong Performance:**
+- **research-news:** 8 findings, 14KB (DOE quantum, Bull Lumi-AI, Ethernet boom, Infleqtion/NVIDIA)
+- **vendors-systems:** 11 findings, 12KB (Lenovo liquid cooling, AMD Turin, IBM quantum foundry)
+- **research-labs:** 10 findings, 11KB (NERSC/LBNL/LUMI/Sandia updates)
+- **middleware:** 20 findings, 11KB (Slurm CVEs, Flux, Lustre 2.17.0, ROCm TheRock)
+- **emerging-accelerators:** 7 findings, 11KB (SambaNova Hot Chips, iPronics optical networking)
+
+**Adequate:**
+- **slurm:** 10 findings, 8KB (8 CVEs patched — CRITICAL)
+- **vendors-gpu:** 5 findings, 8KB (AMD roadmap, NVIDIA AIPerf, Dense vs MoE analysis)
+- **sovereign-ai:** 2 findings, 4KB (Pawsey NCMAS allocation)
+
+**Zero Findings:**
+- **china-hpc:** 0 findings (explicit no-findings — all sources inactive)
+
+---
+
+## Quality Highlights
+
+### Major Developments Captured
+1. **Quantum computing reaches performance-verification funding** — DOE $215M tied to 100+ logical qubits with testbed validation
+2. **LineShine CPU-only 2.198 EF** — First non-US #1 since 2017, challenges GPU-centric paradigm
+3. **TOP500 stewardship → ACM** — First governance change in 33 years
+4. **MLPerf Inference v6.1** — RAG and Agentic benchmarks match real deployment patterns
+5. **Bull wins Lumi-AI** (€387.8M) — European sovereign AI momentum
+6. **Production LLM serving advances** — Google DLB (17% latency ↓), ETA (2.5× speedup), K8s autoscaling (14× SLO violation ↓)
+7. **Slurm 8 CVEs patched** — Critical auth bypass, immediate action required
+8. **OpenAIRE 135 findings** — Largest academic harvest (carbon-aware scheduling, GPU virtualization, workflow orchestration)
+9. **Networking boom** — 43% switch revenue growth, Broadcom +221% AI semiconductors, CXL 4.0 IP
+10. **AMD GPU roadmap** — MI455X/MI350P/Helios, Taalas acquisition, Saudi deployment
+
+### Technical Depth Maintained
+- All findings have source URLs and dates
+- Source credibility tiers applied (High/Medium)
+- Operational impact analysis for each major theme
+- Cross-scout deduplication clean
+- Humanized report prose (no AI patterns)
+
+---
 
 ## Pipeline Health
 
-- 3rd consecutive cycle without scout failures
-- Poll-and-collect protocol continues to work correctly
-- All 5 batches dispatched and polled on schedule
-- 98 articles marked reported
-- Pipeline wall-clock time: ~90 minutes
-- Report size: 22KB across 10 major sections
+**Reliability:** 93.3% (14/15 scouts producing findings)  
+**Execution:** 100% (all scouts completed, no failures/stubs)  
+**Wall-clock time:** ~25 minutes (within cron window)  
+**Dedup registry:** 871 articles marked reported (10× cycle 9)  
+**Report size:** 37KB (largest to date)  
+**Curated findings:** 220+ across 10 major themes
+
+---
+
+## Next Cycle (Cycle 11) Watch List
+
+1. **TOP500 November 2026 (68th edition)** — First ACM-managed list, methodology watch
+2. **LineShine architecture analysis** — Expect deep-dive articles from HPCwire/Next Platform
+3. **OpenAIRE indexing pattern** — Monitor for next batch (expect 0-5 findings or 100+ findings based on pattern)
+4. **China-HPC recovery** — Watch for cross-coverage from Western press or Chinese-language source discovery results
+5. **Slurm post-CVE updates** — Monitor for additional patches or security advisories
+6. **AMD MI455X/MI350P updates** — Watch for Lumi-AI deployment news
+7. **DOE Quantum Genesis applications** — Track awardee announcements (applications due Oct. 19)
+
+---
+
+**Status:** Evolution analysis complete. Recommendations recorded. Apply job will execute if freshness gate passes.

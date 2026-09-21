@@ -486,3 +486,64 @@ None — no scout has 3+ barren cycles. china-hpc recovered from 2 barren cycles
 ### Applied — 2026-09-09
 
 No pending actions to apply this cycle. The evolution analysis recorded only future-cycle monitoring recommendations (conference-standards, openaire-operations, openaire-systems — all at cycle_count: 1). No add-source, fix-source, patch-scout, create-scout, or archive-scout actions were recommended. **Last Applied** marker written to evolution-state.md.
+---
+
+## 2026-09-21 — Cycle 10 — Analysis
+
+### Gaps Identified
+
+#### RESOLVED this cycle:
+- **OpenAIRE intermittent indexing** (from cycles 7, 9) → MASSIVE RECOVERY. openaire-operations: 146 new articles yielding 46 findings (57KB). openaire-systems: 150+ new articles yielding 89 findings (177KB). Total 135 OpenAIRE findings (vs. 0 in cycle 9, 5 in cycle 8). Largest OpenAIRE harvest to date. Pattern: OpenAIRE API indexing is batched; "new" article windows vary. This is not a failure but a characteristic.
+- **conference-standards zero-finding** (from cycle 9) → RESOLVED. All 7 sources produced findings. TOP500 67th edition (LineShine #1 with 2.198 EF, first CPU-only >2 EF), ISC 2026 (TOP500 stewardship moves to ACM), MLPerf Inference v6.1 (RAG/Agentic benchmarks), MLPerf Storage v3.0 (KV Cache/VDB + S3). Between-conference quiet period ended.
+
+#### New this cycle:
+- **china-hpc zero-finding** (cycle_count: 1): 0 findings. All 5 Chinese-vendor feeds returned 0; 10 Western HPC articles had no China coverage. First zero-finding since cycle 8 (cycle 9 had 1 finding).
+
+#### Status unchanged (stable):
+- **China-HPC first-party sources unreachable** (cycle_count: 10): All 5 Chinese-vendor feeds (sugon-english, inspur-english, phytium-english, hisilicon, nsc-shenzhen) inactive (DNS/SSL/zero-content). English-language HPC press provides sporadic cross-coverage (0-1 findings per cycle). Chinese-language sources remain the only path to consistent coverage.
+- **ACM/IJHPCA journal feeds** (cycle_count: 10): No change. arXiv produced 12 findings (22KB) including Google DLB, ETA sparse attention, CARDAN MoE dataflow, K8s autoscaling — strongest arXiv cycle. Fills gap.
+- **Emerging accelerator vendor feeds** (cycle_count: 10): SambaNova Hot Chips (SN50 decode specialization, 6-month ROI claim) plus iPronics optical networking (BSC, $125M Series B with NVIDIA). Cerebras, Groq, QuiX, Intel, Qualcomm returned 0. Adequate cross-coverage via HPCwire/Next Platform.
+- **Source health inactives** (cycle_count: 10): Same 6 failures (hpe-newsroom timeout on AEM JSON API, inspur-english SSL DH key too small, kisti connection timeout, nchc-taiwan DNS, phytium-english DNS, sugon-english DNS). All infrastructure-level.
+
+### Recommended Actions
+
+1. **Add China-language HPC news sources** (conditional — requires feed discovery): Attempt to discover Chinese-language feeds for Sugon, Inspur, Phytium. Requires trafilatura + translation pipeline support. Only proceed if discover_feeds.py finds working Chinese-language RSS/HTML news pages.
+2. **Increase OpenAIRE --limit to 100**: Change from 50 to 100 for openaire-operations and openaire-systems. Cycle 10 proved 50-item limit is insufficient (146 and 150+ returned). Scouts filter aggressively (46/146 and 89/150+ kept).
+3. **Monitor TOP500 under ACM governance**: November 2026 (68th edition) is first ACM-managed list. Watch for methodology changes, submission requirements, publication cadence.
+4. **Document LineShine architectural inflection**: First CPU-only >2 EF, first non-US #1 since 2017. Custom 304-core LX2 processors, LingQi interconnect, Kylin OS. Challenges GPU-centric exascale paradigm. Future cycles should watch for analysis articles.
+5. **Re-probe fake-feed sources**: 24 sources marked NOT A FEED but handled by HTML/JSON scraping. Some (cerebras-blog, groq-blog, intel-newsroom, nvidia-newsroom) may have undiscovered RSS feeds worth probing again.
+6. **Evaluate hpe.com/insights RSS** as hpe-newsroom replacement: hpe-newsroom has timed out for 10 cycles. HPE Developer RSS (1274 items) is generic tutorials, not newsroom-equivalent. Try hpe.com/us/en/insights/rss (unvalidated).
+
+### Quality Issues
+
+- **Quantum computing funding reached performance-verification stage** — DOE $215M Quantum Genesis Q Competition ties awards to 100+ logical qubits with $45M testbed validation. Complemented by Infleqtion/NVIDIA 5.4:1 physical-to-logical qubit ratio (vs. thousands-to-one previous assumptions). First performance-gated quantum program at scale.
+- **LineShine CPU-only 2.198 EF challenges exascale paradigm** — First CPU-only >2 EF system, first non-US #1 since 2017. Custom 304-core LX2 processors, LingQi interconnect, Kylin OS. Displaces El Capitan. Five global exascale systems now span Asia/North America/Europe (LineShine 2.198 EF, El Capitan 1.809 EF, Frontier 1.353 EF, Aurora 1.012 EF, JUPITER 1.000 EF).
+- **TOP500 stewardship transitions to ACM** — New steering committee (Dongarra, Strohmaier, Simon, Harvey, Matsuoka, Feng, Jensen). Technical committee takes over list production starting November 2026. First governance change in 33 years introduces methodology uncertainty.
+- **MLPerf Inference v6.1 introduces RAG and Agentic benchmarks** — 30 submitters, 120 systems. New benchmarks match real deployment patterns (end-to-end RAG pipeline, multi-turn agentic inference with growing context). VLM gains Interactive scenario, GPT-OSS-120B allows speculative decoding. MLPerf Storage v3.0 adds KV Cache and VDB tests plus S3 support (19 submitters).
+- **Bull wins Lumi-AI procurement** (€387.8M, CSC Finland) beating HPE. EuroHPC-funded. Next-gen AMD GPUs (MI455X/MI350P timeline). Reinforces European sovereign AI momentum and AMD position in European HPC.
+- **Production LLM serving advances ready for deployment** — Google DLB load balancer (17% latency reduction, 22-month production), ETA sparse attention (2.5x FlashAttention-2 speedup at 512K tokens), K8s autoscaling (14x SLO violation reduction via delay-aware lookahead), CARDAN MoE dataflow (1.7x speedup on AWS Trainium3). All have real deployment data.
+- **Slurm 8 CVEs patched** including critical authentication bypass. Releases: 26.05.4/3/2, 25.11.8, 25.05.9. OpenHPC v2.11/v3.6 ship fixed packages. Immediate action required for all Slurm sites.
+- **OpenAIRE delivered 135 findings** — 46 operations (carbon-aware scheduling, GPU virtualization, federated anomaly detection on Marconi100 with 123% F1 improvement, GNN+RL job scheduling, hybrid Slurm-K8s, Nix software stacks). 89 systems (workflow orchestration, RDMA optimizations, exascale programming, heterogeneous computing, performance auto-tuning). Best OpenAIRE cycle to date.
+- **Networking infrastructure boom** — Q2 2026 switch revenues +43.4% YoY to $18.91B. Broadcom AI semiconductors +221% to $16.7B (custom ASICs + Tomahawk/Jericho switches). Arista multi-planar AI fabric blog series (three-tier designs, rail optimization). Vertiv $1.45B UIG acquisition (time-to-power for AI data centers). CXL 4.0 IP from Synopsys. Ultra Ethernet Consortium (AMD/Arista/Broadcom/Cisco/HPE/Intel/Meta/Microsoft) developing open AI/HPC Ethernet.
+- **AMD GPU roadmap advances** — MI455X/MI350P/Helios/MI430X announced (2026). Taalas acquisition ($125M, inference silicon). Instinct systems go live in Saudi Arabia (Humain, MI355X/MI400). NVIDIA AIPerf benchmark tool released. Dense vs MoE deployment tradeoffs analyzed.
+- **arXiv produced 12 high-impact findings** — Google DLB (proven at scale), ETA (custom Triton kernel), K8s autoscaling (validated on real cluster), CARDAN (AWS Trainium3), AMD XDNA NPU programming (FlashAttention 3.62 TFLOP/s), COMET FPGA packet tracking (400 Gbps RDMA over WAN), hybrid GPU-CPU retrieval (trillion-scale search). All have real hardware validation.
+- **Systems vendor announcements** — Lenovo SR780a V3 (liquid-cooled GPU server), SR655 V3 (AMD Turin), SR950 V3 (SAP HANA world record), NVIDIA Spectrum 800GbE switches. IBM $1B Anderon quantum foundry CHIPS Act award (pure-play quantum manufacturing). Dell AI storage (metadata, bring-AI-to-data). HPE edge inferencing (space use cases).
+- **Emerging accelerators** — SambaNova SN50 RDU decode specialization at Hot Chips (6-month ROI claim, MBU metric). iPronics optical networking (BSC partnership, $125M Series B with NVIDIA, silicon photonics OCS). Memory wall architecture analysis (Z-Order/Morton layout vs. linear RAM addressing for AMD Turin 128-core).
+
+### Pipeline Reliability
+- **Scout reliability: 93.3%** (14/15 producing findings). china-hpc 0 findings (explicit no-findings). No failures, no stubs, no missing files. 100% execution rate.
+- **Poll-and-collect protocol perfect.** All 5 batches dispatched correctly. All files present at first or second poll. No timeouts.
+- **Mark_reported.py ran successfully** — 871 articles flipped to reported=true. 10× more than cycle 9 (98). Largest dedup registry update to date.
+- **Total pipeline wall-clock time:** ~25 minutes (sync+health + scouts in parallel + curation/report + evolution). All within cron execution window. No iteration-cap hit.
+- **Richness:** 220+ findings across 15 scouts. 10 major themes in report. Curated findings: comprehensive coverage. Report size: 37KB (largest to date).
+- **Curation quality:** Cross-scout deduplication clean. DOE Quantum Genesis merged from research-news + quantum-hpc + emerging-accelerators. Infleqtion/NVIDIA merged from research-news + quantum-hpc. LineShine merged from conference-standards + research-news. Slurm CVEs merged from slurm + middleware. MLPerf merged from conference-standards + research-news. Source credibility tiers applied.
+- **OpenAIRE massive harvest** — 135 findings (46 + 89) is the single largest academic research contribution in pipeline history. Demonstrates value of OpenAIRE as high-signal source despite intermittent indexing.
+
+### Applied — Pending (Evolution-Apply Cron Job)
+
+Actions for the evolution-apply cron job (separate from this analysis pipeline):
+1. **Increase OpenAIRE --limit to 100** in scout-openaire-operations.md and scout-openaire-systems.md fetch instructions
+2. **Document China-language source discovery** as conditional action pending discover_feeds.py validation
+3. **No urgent source fixes** this cycle — all 6 inactives are infrastructure-level failures with no working alternatives found
+
+**Status:** Analysis complete. Recommendations recorded in evolution-state.md. Apply job will execute if evolution files are fresh (scripts/evolution_gate.py validates < 24h age and no double-apply).

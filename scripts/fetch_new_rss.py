@@ -1,4 +1,4 @@
-of #!/usr/bin/env python3
+#!/usr/bin/env python3
 """
 Fetch new RSS articles and GitHub releases with dedup against seen-items registry.
 
@@ -8,6 +8,7 @@ Usage:
     python scripts/fetch_new_rss.py --source rss/hpcwire # Fetch a specific source
     python scripts/fetch_new_rss.py -s rss/hpcwire repos/slurm-schedmd  # Fetch specific source keys
     python scripts/fetch_new_rss.py --limit 3            # Max articles per source
+    python scripts/fetch_new_rss.py --max-age-days 7     # Skip articles older than 7 days
     python scripts/fetch_new_rss.py --health-check       # Only check source health, don't fetch
 
 Output: JSON array of new articles to stdout.
@@ -20,6 +21,11 @@ Each line: {"url_hash": "...", "title_hash": "...", "url": "...", "title": "..."
 Articles are marked 'reported: false' at fetch time and only become 'reported: true'
 after the weekly report is successfully saved (via scripts/mark_reported.py).
 If the pipeline crashes mid-cycle, unreported items are re-fetched next cycle.
+
+Articles whose published date is older than --max-age-days (default 14) are
+skipped and marked seen+reported so stale items (e.g. old entries resurfacing
+on vendor listing pages) are never reported and not re-fetched every cycle.
+Articles with no parseable date are kept — undated news is not dropped.
 """
 
 import argparse
@@ -28,7 +34,8 @@ import json
 import re
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -170,6 +177,45 @@ def is_seen(url: str, title: str, seen: Dict[str, dict]) -> bool:
             # Only skip if the article was previously reported in a completed cycle
             return True
     return False
+
+
+def parse_published_date(value: str) -> Optional[datetime]:
+    """Best-effort parse of a published-date string into an aware datetime.
+
+    Handles ISO 8601 (GitHub/JSON APIs, trafilatura), RFC 822 (RSS pubDate),
+    and a few common human formats. Returns None when unparseable — callers
+    should keep undated articles rather than drop potentially fresh news.
+    """
+    if not value:
+        return None
+    value = value.strip()
+
+    # ISO 8601 (fromisoformat handles 'Z' only on Python 3.11+)
+    try:
+        iso = value[:-1] + "+00:00" if value.endswith("Z") else value
+        dt = datetime.fromisoformat(iso)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
+    except ValueError:
+        pass
+
+    # RFC 822/2822 (RSS pubDate, e.g. "Mon, 15 Sep 2026 08:00:00 GMT")
+    try:
+        dt = parsedate_to_datetime(value)
+        if dt is not None:
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt
+    except (TypeError, ValueError):
+        pass
+
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%d %b %Y", "%B %d, %Y"):
+        try:
+            return datetime.strptime(value, fmt).replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue
+    return None
 
 
 def fetch_rss_feed(url: str, limit: int = 5) -> List[Dict]:
@@ -514,8 +560,14 @@ def check_source_health(url: str, timeout: int = 10) -> Dict:
     return result
 
 
-def fetch_source(source: Dict, limit: int, seen: Dict[str, dict]) -> List[Dict]:
-    """Fetch new articles from a single source."""
+def fetch_source(source: Dict, limit: int, seen: Dict[str, dict],
+                 max_age_days: Optional[int] = None) -> tuple:
+    """Fetch new articles from a single source.
+
+    Returns (new_articles, skipped_old). Articles with a parseable published
+    date older than max_age_days are skipped and marked seen+reported so they
+    never resurface; articles with no parseable date are kept.
+    """
     url = source["url"]
     source_key = source["source_key"]
 
@@ -529,7 +581,12 @@ def fetch_source(source: Dict, limit: int, seen: Dict[str, dict]) -> List[Dict]:
     else:
         entries = fetch_rss_feed(url, limit=limit)
 
+    cutoff = None
+    if max_age_days and max_age_days > 0:
+        cutoff = datetime.now(timezone.utc) - timedelta(days=max_age_days)
+
     new_articles = []
+    skipped_old = 0
 
     for entry in entries:
         if "error" in entry:
@@ -543,6 +600,16 @@ def fetch_source(source: Dict, limit: int, seen: Dict[str, dict]) -> List[Dict]:
 
         if is_seen(url, title, seen):
             continue
+
+        # Age filter: drop stale stories (old items resurfacing on listing
+        # pages, re-published feeds, lost dedup registry). Mark seen+reported
+        # so they are not re-fetched and re-skipped every cycle.
+        if cutoff is not None:
+            published_dt = parse_published_date(entry.get("published", ""))
+            if published_dt is not None and published_dt < cutoff:
+                mark_seen(url, title, source_key, reported=True)
+                skipped_old += 1
+                continue
 
         # Mark as seen (unreported — will become reported after report is saved)
         mark_seen(url, title, source_key, reported=False)
@@ -558,7 +625,7 @@ def fetch_source(source: Dict, limit: int, seen: Dict[str, dict]) -> List[Dict]:
             "author": entry.get("author", ""),
         })
 
-    return new_articles
+    return new_articles, skipped_old
 
 
 def main():
@@ -567,6 +634,8 @@ def main():
     parser.add_argument("--source", type=str, help="Fetch a specific source (e.g., rss/hpcwire)")
     parser.add_argument("-s", "--sources", nargs="+", help="Fetch only matching source keys (space-separated)")
     parser.add_argument("--limit", type=int, default=5, help="Max articles per source")
+    parser.add_argument("--max-age-days", type=int, default=14,
+                        help="Skip articles published more than N days ago (0 disables; default 14)")
     parser.add_argument("--health-check", action="store_true", help="Only check source health")
     args = parser.parse_args()
 
@@ -618,17 +687,21 @@ def main():
     source_stats = []
 
     for src in sources_to_fetch:
-        articles = fetch_source(src, args.limit, seen)
+        articles, skipped_old = fetch_source(src, args.limit, seen,
+                                             max_age_days=args.max_age_days)
         all_new_articles.extend(articles)
         source_stats.append({
             "source": src["source_key"],
             "new_articles": len(articles),
+            "skipped_old": skipped_old,
         })
 
     output = {
         "fetch_time": datetime.now(timezone.utc).isoformat(),
+        "max_age_days": args.max_age_days,
         "total_sources": len(sources_to_fetch),
         "total_new_articles": len(all_new_articles),
+        "total_skipped_old": sum(s["skipped_old"] for s in source_stats),
         "source_stats": source_stats,
         "articles": all_new_articles,
     }

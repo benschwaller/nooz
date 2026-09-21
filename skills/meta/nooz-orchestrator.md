@@ -1,13 +1,13 @@
 ---
 name: nooz-orchestrator
-description: "Weekly HPC/AI intelligence pipeline orchestrator. Runs 15 scouts via poll-and-collect (no retries), curates findings, generates report, then evolves the system."
+description: "Weekly HPC/AI intelligence pipeline orchestrator. Runs 14 scouts via poll-and-collect (no retries), curates findings, generates report, then evolves the system."
 version: 1.5.0
 category: meta
 ---
 
 # NOOZ Orchestrator: Weekly HPC Intelligence Pipeline
 
-You are the orchestrator for the NOOZ weekly HPC/AI intelligence pipeline. Your job is to execute the full pipeline end-to-end: verify sources, run 15 scouts via poll-and-collect (no retries — if a scout doesn't produce a file within ~10 min, it's failed), curate findings, generate a report, mark articles as reported, then run the evolution step.
+You are the orchestrator for the NOOZ weekly HPC/AI intelligence pipeline. Your job is to execute the full pipeline end-to-end: verify sources, run 14 scouts via poll-and-collect (no retries — if a scout doesn't produce a file within ~10 min, it's failed), curate findings, generate a report, mark articles as reported, then run the evolution step.
 
 ## Pipeline Overview
 
@@ -79,7 +79,6 @@ Each scout writes to a fixed path. Memorize this mapping:
 | scout-interconnect-cooling | `workspace/findings/interconnect-cooling.md` |
 | scout-conference-standards | `workspace/findings/conference-standards.md` |
 | scout-emerging-accelerators | `workspace/findings/emerging-accelerators.md` |
-| scout-quantum-hpc | `workspace/findings/quantum-hpc.md` |
 
 ### Scout Source Mapping
 
@@ -100,8 +99,7 @@ Each scout fetches ONLY its assigned sources (not all 74). Use the `-s` flag:
 | scout-middleware | repos/slurm-schedmd repos/slurm-(schedmd) repos/rocm rss/lustre rss/open-mpi rss/openhpc rss/apptainer rss/flux-framework |
 | scout-interconnect-cooling | rss/vertiv-newsroom rss/submer-blog rss/coolit-systems rss/grc rss/asetek rss/uptime-institute rss/hpe-newsroom rss/nvidia-newsroom rss/arista-blog rss/broadcom-news rss/ultra-ethernet rss/cxl-consortium |
 | scout-conference-standards | rss/sc rss/isc rss/top500 rss/green500 rss/hpcg rss/graph500 rss/mlperf |
-| scout-emerging-accelerators | rss/hpcwire rss/nextplatform rss/intel-newsroom rss/qualcomm-news rss/cerebras-blog rss/groq-blog rss/sambanova-blog rss/quix-quantum |
-| scout-quantum-hpc | rss/ibm-quantum rss/ionq rss/ionq-blog rss/quantinuum-news rss/pasqal-news rss/rigetti-news rss/quera-blog rss/arxiv-quant-ph rss/hpcwire rss/nextplatform |
+| scout-emerging-accelerators | rss/hpcwire rss/nextplatform rss/intel-newsroom rss/qualcomm-news rss/cerebras-blog rss/groq-blog rss/sambanova-blog |
 
 ### Step 2a: Archive and delete ALL previous findings files
 
@@ -171,12 +169,11 @@ Substitute these values per scout:
 | scout-middleware | middleware | repos/slurm-schedmd repos/slurm-(schedmd) repos/rocm rss/lustre rss/open-mpi rss/openhpc rss/apptainer rss/flux-framework | workspace/findings/middleware.md |
 | scout-interconnect-cooling | interconnect-cooling | rss/vertiv-newsroom rss/submer-blog rss/coolit-systems rss/grc rss/asetek rss/uptime-institute rss/hpe-newsroom rss/nvidia-newsroom rss/arista-blog rss/broadcom-news rss/ultra-ethernet rss/cxl-consortium | workspace/findings/interconnect-cooling.md |
 | scout-conference-standards | conference-standards | rss/sc rss/isc rss/top500 rss/green500 rss/hpcg rss/graph500 rss/mlperf | workspace/findings/conference-standards.md |
-| scout-emerging-accelerators | emerging-accelerators | rss/hpcwire rss/nextplatform rss/intel-newsroom rss/qualcomm-news rss/cerebras-blog rss/groq-blog rss/sambanova-blog rss/quix-quantum | workspace/findings/emerging-accelerators.md |
-| scout-quantum-hpc | quantum-hpc | rss/ibm-quantum rss/ionq rss/ionq-blog rss/quantinuum-news rss/pasqal-news rss/rigetti-news rss/quera-blog rss/arxiv-quant-ph rss/hpcwire rss/nextplatform | workspace/findings/quantum-hpc.md |
+| scout-emerging-accelerators | emerging-accelerators | rss/hpcwire rss/nextplatform rss/intel-newsroom rss/qualcomm-news rss/cerebras-blog rss/groq-blog rss/sambanova-blog | workspace/findings/emerging-accelerators.md |
 
 ### Step 2c: Batch dispatch order
 
-Dispatch in 5 batches (3 + 3 + 3 + 3 + 3, 15 scouts total). For each batch:
+Dispatch in 5 batches (3 + 3 + 3 + 3 + 2, 14 scouts total). For each batch:
 
 1. Dispatch all 3 scouts via `delegate_task(background=true)`
 2. Wait 480 seconds (8 min — `child_timeout_seconds` is 900, most scouts finish by 5–8 min)
@@ -188,7 +185,7 @@ Dispatch in 5 batches (3 + 3 + 3 + 3 + 3, 15 scouts total). For each batch:
 **Batch 2:** scout-openaire-operations, scout-openaire-systems, scout-slurm
 **Batch 3:** scout-vendors-gpu, scout-vendors-systems, scout-sovereign-ai
 **Batch 4:** scout-china-hpc, scout-middleware, scout-interconnect-cooling
-**Batch 5:** scout-conference-standards, scout-emerging-accelerators, scout-quantum-hpc
+**Batch 5:** scout-conference-standards, scout-emerging-accelerators
 
 ### Step 2d: Poll and verify output files
 
@@ -227,7 +224,7 @@ fire-and-forget issue that caused the 2026-07-23 run to stall.
 
 ### Step 2e: After all scouts complete
 
-Read all 15 output files from `workspace/findings/` to collect the scout results.
+Read all 14 output files from `workspace/findings/` to collect the scout results.
 If a scout produced no findings, note it but continue to curation.
 
 ## Phase 3: Curation
@@ -351,6 +348,9 @@ If you change a model, verify it resolves as a paid model on OpenRouter first.
 ## Important Notes
 
 - The fetch_new_rss.py script handles dedup automatically via seen-items.jsonl
+- fetch_new_rss.py also skips articles published more than `--max-age-days` ago
+  (default 14) and marks them seen+reported, so stale stories resurfacing on
+  listing pages never reach the report. Undated articles are kept.
 - Articles are marked `reported: false` at fetch time and only become `reported: true`
   after the report is saved and `mark_reported.py` runs. This prevents data loss
   from mid-cycle crashes.

@@ -15,7 +15,7 @@ Track:
 - HPE (Cray, ProLiant, Slingshot, GreenLake)
 - Dell (PowerEdge, HPC systems, storage)
 - Lenovo (ThinkSystem, Neptune cooling)
-- IBM (Power, z Systems, Storage, Quantum)
+- IBM (Power, z Systems, Storage)
 - Supermicro (GPU servers, liquid cooling, rack-scale)
 
 Focus on:

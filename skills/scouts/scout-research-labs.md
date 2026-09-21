@@ -20,7 +20,7 @@ Track:
 - Sandia — Center for Computing Research, ASC program, advanced architectures (Sierra/El Capitan adjacent)
 
 **EU HPC centers:**
-- CSC Finland — operates LUMI (EuroHPC pre-exascale) and Finnish systems (Roihu, Mahti); LUMI AI Factory, EuroHPC policy, quantum (LUMI-IQ)
+- CSC Finland — operates LUMI (EuroHPC pre-exascale) and Finnish systems (Roihu, Mahti); LUMI AI Factory, EuroHPC policy
 - BSC Barcelona — operates MareNostrum (EuroHPC); research across computer sciences, life sciences, earth sciences (feed can be low-volume — flag if barren 3 cycles)
 
 Future expansion (feeds currently inactive/blocked — do not add until reachable):

@@ -20,7 +20,6 @@ Track:
 - Intel Habana (Gaudi)
 - FuriosaAI, Rebellions (Korea)
 - Lightmatter, Lightelligence (photonic)
-- QuiX Quantum (Netherlands photonic-compute for HPC)
 - Custom silicon from hyperscalers
 
 ## Sources
@@ -31,11 +30,10 @@ Track:
 - rss/cerebras-blog
 - rss/groq-blog
 - rss/sambanova-blog
-- rss/quix-quantum (Next Platform feature on QuiX Quantum photonic-compute for HPC)
 
 Note (2026-06-29): Added Cerebras, Groq, SambaNova blog feeds to fill the prior "no dedicated emerging-accelerator feeds" gap. Tenstorrent, Etched, Lightmatter, Graphcore, FuriosaAI, Rebellions feeds remain absent — tenstorrent.com/blog returns 404, others to be added in future cycles if reachable.
 
-Note (2026-07-07): Added QuiX Quantum source (Next Platform feature, Netherlands photonic-compute for HPC datacenters). Closes the "photonic compute for HPC" gap; complements Lightmatter (photonic fabric) and Cerebras/Groq/SambaNova (electronic).
+Note (2026-09-21): Removed rss/quix-quantum — quantum coverage dropped from the pipeline per user request.
 
 ## Fetch Instructions
 1. Run: `python scripts/fetch_new_rss.py --limit 5`
